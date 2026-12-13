@@ -19,7 +19,7 @@ v0.1.1 · 开发预览 / development preview
 1. npm install
 2. npm run check && npm test
 3. cp .dev.vars.example .dev.vars （填写本地开发参数，禁止提交）
-4. npm run dev
+4. npm run dev（固定 http://127.0.0.1:8787；直接执行 cf dev 会落在 Vite 默认的 5173，与 MCP_RESOURCE 不一致时所有 /mcp 请求返回 400 Unexpected host）
 5. 通过 Cloudflare Dashboard 为 Worker 配置环境变量及内置 secret bindings，然后 npm run deploy；也可先部署未配置的 Worker，再配置变量并重新部署。健康检查 /health 不需要认证。
 
 Vite v2 要求在 cloudflare.config.ts 中声明运行时绑定，实际值在本地 .dev.vars 或 Cloudflare Worker 内置绑定中设置。未启用 Agent 时不提供有效 AGENT_URL/AGENT_TOKEN（若部署工具要求填写，可用非 URL 的禁用标记并保持 AGENT_TOKEN 为空）。开发模式的 MCP_DEV_TOKEN 不进入 production 构建。
@@ -36,7 +36,7 @@ Vite v2 要求在 cloudflare.config.ts 中声明运行时绑定，实际值在�
 
 ### 本地 / Inspector 测试
 
-AUTH_MODE=dev，MCP_RESOURCE=http://127.0.0.1:8787/mcp（本地 loopback；禁止在公开域名使用 dev 模式），MCP_DEV_TOKEN 设为至少 32 字符随机 secret，客户端发送 Authorization: Bearer <token>。这是测试模式，**不等于 ChatGPT 支持静态 Bearer 配置**。不要将其用作公开生产端点。默认 ENABLE_WRITES=false；只有明确设为 true 才会注册写工具。
+AUTH_MODE=dev，MCP_RESOURCE=http://127.0.0.1:8787/mcp（本地 loopback，必须与 npm run dev 的监听地址一致；禁止在公开域名使用 dev 模式），MCP_DEV_TOKEN 设为至少 32 字符随机 secret，客户端发送 Authorization: Bearer <token>。这是测试模式，**不等于 ChatGPT 支持静态 Bearer 配置**。不要将其用作公开生产端点。默认 ENABLE_WRITES=false；只有明确设为 true 才会注册写工具。
 
 ### CNB Linux Agent（可选）
 
@@ -65,7 +65,7 @@ terminal_execute 返回 job_id；terminal_job_read 按 offset 读取合并的 st
 
 npm test / python -m unittest discover -s tests -p 'test_*.py' / npm run build
 
-CI 还会通过 Vite 启动本地 Worker，验证未授权请求拒绝、MCP initialize、tools/list 以及只读模式。此测试不访问真实 CNB。
+CI 还会通过 Vite 启动本地 Worker，验证未授权请求拒绝、MCP initialize、tools/list 以及只读模式。冒烟还会发起一次真实 CNB 调用（mock token 预期 401），确认运行时接受 `redirect: "error"`；该能力依赖 cloudflare.config.ts 的 `fetch_redirect_error` 标志，缺失时所有对外调用都会在参数校验阶段失败。
 
 ## References
 

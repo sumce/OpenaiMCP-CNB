@@ -34,4 +34,12 @@ assert.ok(names.includes("cnb_contents"));
 assert.ok(!names.includes("cnb_issue_create"));
 assert.ok(!names.includes("workspace_delete"));
 assert.ok(!names.includes("terminal_execute"));
+// A real outbound call, on the real runtime: workerd rejects redirect: "error"
+// unless fetch_redirect_error is declared, which once broke every tool while CI
+// stayed green. Any network-level failure is tolerated; option validation is not.
+const call=await rpc({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"cnb_branches",arguments:{repo:"ci-smoke/repo"}}},v);
+assert.equal(call.result?.isError,true,JSON.stringify(call));
+const outbound=call.result?.content?.[0]?.text??"";
+assert.ok(!/Invalid redirect value|fetch_redirect_error/i.test(outbound),"runtime rejected redirect:\"error\": "+outbound);
+if(!/HTTP 401/.test(outbound))console.warn("CNB unreachable from this runner; only option validation was verified:",outbound.slice(0,120));
 console.log("MCP smoke passed:",names.length,"read-only tools");

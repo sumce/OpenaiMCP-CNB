@@ -5,7 +5,10 @@ export default defineConfig(({mode}) => ({
     name: "openaimcp-cnb",
     entrypoint: "./src/index.mjs",
     compatibilityDate: "2026-11-01",
-    compatibilityFlags: ["nodejs_compat"],
+    // src/cnb.mjs uses redirect: "error" to refuse following redirects. workerd
+    // rejects that option unless this flag is declared, which would break every
+    // outbound CNB/agent call at the option-validation stage.
+    compatibilityFlags: ["nodejs_compat", "fetch_redirect_error"],
     // Ordinary Worker bindings only; no external secret store or storage.
     env: {
       AUTH_MODE: bindings.secret(),

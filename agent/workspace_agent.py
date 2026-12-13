@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(os.environ.get("WORKSPACE_ROOT", "/workspace")).resolve()
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 LIMIT = 128 * 1024
+LOG_LIMIT = 4 * 1024 * 1024
 JOBS = {}
 LOCK = threading.Lock()
 LOGDIR = Path(tempfile.mkdtemp(prefix="cnb-mcp-"))
@@ -57,6 +58,24 @@ def read_chunk(file, pos, size=LIMIT):
         more = bool(f.read(1))
     return {"data": base64.b64encode(data).decode(), "next_offset": pos+len(data), "more": more}
 
+def drain_log(proc, log, done, truncated):
+    """Bound captured logs without limiting build artifacts created by the job."""
+    remaining = LOG_LIMIT
+    try:
+        with log.open("wb", buffering=0) as f, proc.stdout:
+            while True:
+                data = proc.stdout.read1(65536)
+                if not data:
+                    break
+                if len(data) > remaining:
+                    truncated.set()
+                if remaining:
+                    chunk = data[:remaining]
+                    f.write(chunk)
+                    remaining -= len(chunk)
+    finally:
+        done.set()
+
 def handle(action, a):
     if action == "status":
         return {"workspace": str(ROOT), "tmux": bool(shutil.which("tmux")), "bash": bool(shutil.which("bash")), "git": bool(shutil.which("git"))}
@@ -87,8 +106,8 @@ def handle(action, a):
         with LOCK:
             if len(JOBS) >= 32:
                 # Evict oldest completed jobs, not active jobs.
-                for key,(proc,log) in list(JOBS.items()):
-                    if proc.poll() is not None:
+                for key,(proc,log,done,truncated) in list(JOBS.items()):
+                    if proc.poll() is not None and done.is_set():
                         log.unlink(missing_ok=True)
                         del JOBS[key]
                         break
@@ -96,17 +115,19 @@ def handle(action, a):
                     raise ValueError("Job capacity reached")
             ident = uuid.uuid4().hex
             log = LOGDIR / ident
-            with log.open("wb") as f:
-                proc = subprocess.Popen(["bash","-c",'ulimit -f 8192; exec timeout -k 5s 900s bash -lc "$1"', "job",cmd],
-                         cwd=cwd,env=CHILD_ENV,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,start_new_session=True)
-            JOBS[ident] = (proc,log)
+            log.touch()
+            done, truncated = threading.Event(), threading.Event()
+            proc = subprocess.Popen(["timeout","-k","5s","900s","bash","-lc",cmd],
+                         cwd=cwd,env=CHILD_ENV,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,start_new_session=True)
+            JOBS[ident] = (proc,log,done,truncated)
+            threading.Thread(target=drain_log,args=(proc,log,done,truncated),daemon=True).start()
         return {"job_id":ident,"pid":proc.pid}
     if action in ("job_read","job_cancel"):
         with LOCK:
             ident = a.get("job_id")
             if ident not in JOBS:
                 raise ValueError("Unknown or expired job")
-            proc,log = JOBS[ident]
+            proc,log,done,truncated = JOBS[ident]
             if action == "job_cancel":
                 if proc.poll() is None:
                     try:
@@ -119,7 +140,7 @@ def handle(action, a):
                 f.seek(pos)
                 data = f.read(48*1024)
                 more = bool(f.read(1))
-            return {"job_id":ident,"exit_code":proc.poll(),"output":data.decode("utf-8","replace"),"next_offset":pos+len(data),"more":more}
+            return {"job_id":ident,"exit_code":proc.poll() if done.is_set() else None,"output":data.decode("utf-8","replace"),"next_offset":pos+len(data),"more":more,"output_truncated":truncated.is_set()}
     if action == "terminal_list":
         r = tmux("list-sessions","-F","#{session_name}",check=False)
         return {"sessions":r.stdout.splitlines() if r.returncode==0 else []}

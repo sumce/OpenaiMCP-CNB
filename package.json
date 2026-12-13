@@ -1,0 +1,25 @@
+{
+  "name": "openaimcp-cnb",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "cf dev",
+    "deploy": "cf deploy",
+    "build": "cf build",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check src/index.mjs && node --check src/cnb.mjs && node --check src/auth.mjs"
+  },
+  "dependencies": {
+    "agents": "latest",
+    "@modelcontextprotocol/server": "2.3.1",
+    "zod": "^4.0.0",
+    "jose": "^6.0.0"
+  },
+  "devDependencies": {
+    "cf": "latest"
+  }
+}

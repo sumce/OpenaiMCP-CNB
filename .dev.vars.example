@@ -1,0 +1,13 @@
+# Example only. Set actual values privately; never commit credentials.
+AUTH_MODE=oauth
+MCP_RESOURCE=https://openaimcp-cnb.example.com/mcp
+OAUTH_ISSUER=https://issuer.example.com/
+OAUTH_JWKS_URL=https://issuer.example.com/.well-known/jwks.json
+OAUTH_SUBJECT=your-authorized-user-subject
+CNB_TOKEN=
+# Optional single CNB workspace (agent tools hidden unless both values exist)
+AGENT_URL=https://example-8765.cnb.run
+AGENT_TOKEN=
+# Explicitly opt into mutations
+ENABLE_WRITES=false
+# For local MCP Inspector testing only: AUTH_MODE=dev, MCP_DEV_TOKEN=<random>

@@ -14,8 +14,8 @@
     "check": "node --check src/index.mjs && node --check src/cnb.mjs && node --check src/auth.mjs"
   },
   "dependencies": {
-    "agents": "latest",
-    "@modelcontextprotocol/server": "2.3.1",
+    "agents": "0.36.0",
+    "@modelcontextprotocol/server": "2.4.0",
     "zod": "^4.0.0",
     "jose": "^6.0.0"
   },

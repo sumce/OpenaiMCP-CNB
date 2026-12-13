@@ -39,3 +39,28 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; cat /tmp/cnb-worker.log; rm -f .dev.vars' EXIT
           node tests/smoke.mjs
+
+      - name: Upload verified Worker bundle
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-bundle
+          path: .cloudflare/output/v1/workers/default/bundle/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - name: Export public build bundle for API deployment
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PY'
+          import base64, gzip, hashlib
+          from pathlib import Path
+          root = Path(".cloudflare/output/v1/workers/default/bundle")
+          code = (root / "index.js").read_bytes()
+          # Only the compiled public source; no .dev.vars or deployment credentials.
+          encoded = base64.b64encode(gzip.compress(code, mtime=0)).decode()
+          print("CNB_BUNDLE_SHA256:" + hashlib.sha256(code).hexdigest())
+          print("CNB_BUNDLE_LENGTH:" + str(len(encoded)))
+          for i in range(0, len(encoded), 4096):
+              print("CNB_BUNDLE_CHUNK:" + encoded[i:i+4096])
+          PY

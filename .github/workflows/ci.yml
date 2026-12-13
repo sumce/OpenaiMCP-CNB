@@ -29,6 +29,11 @@ jobs:
           MCP_DEV_TOKEN=local-integration-test-only-0123456789
           CNB_TOKEN=mock-test-token-not-real
           ENABLE_WRITES=false
+          OAUTH_ISSUER=https://unused.invalid/
+          OAUTH_JWKS_URL=https://unused.invalid/jwks
+          OAUTH_SUBJECT=unused-ci-subject
+          AGENT_URL=
+          AGENT_TOKEN=
           EOF
           npx vite --host 127.0.0.1 --port 8787 --strictPort > /tmp/cnb-worker.log 2>&1 &
           pid=$!

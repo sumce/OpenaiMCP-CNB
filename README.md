@@ -22,6 +22,8 @@ v0.1.1 · 开发预览 / development preview
 4. npm run dev
 5. 通过 Cloudflare Dashboard 为 Worker 配置环境变量及内置 secret bindings，然后 npm run deploy；也可先部署未配置的 Worker，再配置变量并重新部署。健康检查 /health 不需要认证。
 
+Vite v2 要求在 cloudflare.config.ts 中声明运行时绑定，实际值在本地 .dev.vars 或 Cloudflare Worker 内置绑定中设置。未启用 Agent 时不提供有效 AGENT_URL/AGENT_TOKEN（若部署工具要求填写，可用非 URL 的禁用标记并保持 AGENT_TOKEN 为空）。开发模式的 MCP_DEV_TOKEN 不进入 production 构建。
+
 不需要创建任何存储资源。Workers Secret 只是内置加密环境变量，不是额外服务；真实 CNB 访问令牌仍需私下提供。请勿放入源码、URL、工具参数或 ChatGPT 对话。
 
 ### ChatGPT OAuth 模式（必须先配置兼容的 OAuth 提供方）

@@ -57,7 +57,10 @@ export async function cnb(env, path, { method = "GET", query = {}, body } = {}, 
     ...(body ? {body:JSON.stringify(body)} : {}),
   });
   if (!response.ok) throw new Error("CNB API HTTP " + response.status);
-  return redact(await jsonLimited(response));
+  const data = await jsonLimited(response);
+  if (data && typeof data === "object" && typeof data.errcode === "number" && data.errcode !== 0) throw new Error("CNB API error code "+data.errcode);
+  if (path === "/workspace/delete" && data?.code !== 0) throw new Error("CNB workspace deletion failed");
+  return redact(data);
 }
 
 export async function agent(env, action, args, fetcher = fetch) {

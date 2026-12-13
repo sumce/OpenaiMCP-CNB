@@ -10,4 +10,4 @@ AGENT_URL=https://example-8765.cnb.run
 AGENT_TOKEN=
 # Explicitly opt into mutations
 ENABLE_WRITES=false
-# For local MCP Inspector testing only: AUTH_MODE=dev, MCP_DEV_TOKEN=<random>
+# For local MCP Inspector only: AUTH_MODE=dev, MCP_RESOURCE=http://127.0.0.1:8787/mcp, MCP_DEV_TOKEN=<random>

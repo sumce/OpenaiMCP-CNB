@@ -4,7 +4,7 @@ import { z } from "zod";
 import { authorize, metadata, resource } from "./auth.mjs";
 import { cnb, agent, repoPath, safePath, segment } from "./cnb.mjs";
 
-const version = "0.1.0";
+const version = "0.1.1";
 const str = z.string().min(1).max(1024);
 const pagination = {page:z.number().int().min(1).default(1),page_size:z.number().int().min(1).max(100).default(20)};
 const path = z.string().min(1).max(1024);
@@ -25,12 +25,19 @@ export function createServer(env) {
   tool("cnb_repositories","List repositories accessible to the configured CNB account.",pagination,a=>cnb(env,"/user/repos",{query:a}));
   tool("cnb_groups","List CNB organizations for the configured account.",pagination,a=>cnb(env,"/user/groups",{query:a}));
   tool("cnb_quota","Get current monthly CNB organization resource quotas.",{slug:str},a=>cnb(env,"/"+safePath(a.slug)+"/-/charge/quota"));
+  tool("cnb_branches","List repository branches.",{repo:str,...pagination},({repo,...query})=>cnb(env,"/"+repoPath(repo)+"/-/git/branches",{query}));
+  tool("cnb_issue_list","List repository issues with optional keyword search.",{repo:str,...pagination,keyword:str.optional()},({repo,...query})=>cnb(env,"/"+repoPath(repo)+"/-/issues",{query}));
+  tool("cnb_issue_comments","Read issue comments.",{repo:str,number:z.number().int().positive(),...pagination},({repo,number,...query})=>cnb(env,"/"+repoPath(repo)+"/-/issues/"+number+"/comments",{query}));
+  tool("cnb_pull_list","List pull requests.",{repo:str,...pagination,state:z.enum(["open","closed","all"]).optional()},({repo,...query})=>cnb(env,"/"+repoPath(repo)+"/-/pulls",{query}));
+  tool("cnb_pull_get","Read a pull request.",{repo:str,number:z.number().int().positive()},({repo,number})=>cnb(env,"/"+repoPath(repo)+"/-/pulls/"+number));
+  tool("cnb_pull_commits","List commits in a pull request.",{repo:str,number:z.number().int().positive(),...pagination},({repo,number,...query})=>cnb(env,"/"+repoPath(repo)+"/-/pulls/"+number+"/commits",{query}));
+  tool("cnb_pull_comments","Read pull request comments.",{repo:str,number:z.number().int().positive(),...pagination},({repo,number,...query})=>cnb(env,"/"+repoPath(repo)+"/-/pulls/"+number+"/comments",{query}));
   tool("cnb_issue_get","Read a CNB issue by number.",{repo:str,number:z.number().int().positive()},a=>cnb(env,"/"+repoPath(a.repo)+"/-/issues/"+a.number));
   tool("cnb_pull_files","Read changed files for a CNB pull request.",{repo:str,number:z.number().int().positive(),...pagination},({repo,number,...query})=>cnb(env,"/"+repoPath(repo)+"/-/pulls/"+number+"/files",{query}));
   tool("workspace_list","List CNB workspaces, optionally filtered by repository and status.",{...pagination,slug:str.optional(),status:z.enum(["running","closed"]).optional(),branch:str.optional()},a=>cnb(env,"/workspace/list",{query:a}));
   tool("workspace_detail","Query workspace details. Connection credentials and links are deliberately withheld.",{repo:str,sn:str},async a=>{
-    await cnb(env,"/"+repoPath(a.repo)+"/-/workspace/detail/"+segment(a.sn));
-    return {repo:a.repo,sn:a.sn,detail_available:true};
+    const detail=await cnb(env,"/"+repoPath(a.repo)+"/-/workspace/detail/"+segment(a.sn));
+    return {repo:a.repo,sn:a.sn,detail};
   });
   tool("workspace_start","Start or reopen a CNB workspace. May consume CNB compute quota.",{repo:str,branch:str},a=>cnb(env,"/"+repoPath(a.repo)+"/-/workspace/start",{method:"POST",body:{branch:a.branch}}),{write:true});
   tool("workspace_stop","Stop a CNB workspace. Running jobs and unsaved files may be lost.",{sn:str},a=>cnb(env,"/workspace/stop",{method:"POST",body:{sn:a.sn}}),{write:true,destructive:true});
@@ -72,7 +79,7 @@ export default {
     if (!await authorize(request,env)) return response({error:"Unauthorized"},401,{"WWW-Authenticate":env.AUTH_MODE==="oauth" ? 'Bearer resource_metadata="'+r.origin+'/.well-known/oauth-protected-resource/mcp", scope="cnb.mcp"' : "Bearer"});
     if (!env.CNB_TOKEN) return response({error:"CNB credential not configured"},503);
     try {
-      const res=await createMcpHandler(()=>createServer(env),{route:"/mcp",corsOptions:false,allowedHostnames:[r.hostname],responseMode:"json"})(request,env,ctx);
+      const res=await createMcpHandler(()=>createServer(env),{route:"/mcp",corsOptions:false,allowedHostnames:[r.hostname],responseMode:"auto"})(request,env,ctx);
       const headers=new Headers(res.headers);headers.set("Cache-Control","no-store");
       return new Response(res.body,{status:res.status,headers});
     } catch {return response({error:"MCP request failed"},500);}

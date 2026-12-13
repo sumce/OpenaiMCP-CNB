@@ -21,3 +21,16 @@ jobs:
       - run: npm test
       - run: python -m unittest discover -s tests -p 'test_*.py'
       - run: npm run build
+      - name: Local Worker MCP smoke test
+        run: |
+          cat > .dev.vars <<EOF
+          AUTH_MODE=dev
+          MCP_RESOURCE=http://127.0.0.1:8787/mcp
+          MCP_DEV_TOKEN=local-integration-test-only-0123456789
+          CNB_TOKEN=mock-test-token-not-real
+          ENABLE_WRITES=false
+          EOF
+          npx vite --host 127.0.0.1 --port 8787 --strictPort > /tmp/cnb-worker.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/cnb-worker.log; rm -f .dev.vars' EXIT
+          node tests/smoke.mjs

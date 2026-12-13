@@ -1,12 +1,12 @@
 # OpenaiMCP-CNB
 
-v0.1.0 · 开发预览 / development preview
+v0.1.1 · 开发预览 / development preview
 
 面向 ChatGPT 的 CNB 远程 MCP 网关。单个无状态 Cloudflare Worker；Linux 计算与文件均在 CNB 工作区内完成。**不使用 Durable Objects、R2、D1、KV、Containers、Sandbox SDK 或 Secrets Store。**
 
 ## 功能与边界
 
-- CNB 仓库、组织、额度、Issue、PR 文件查询；工作区列表、详情、启动、停止与删除。
+- CNB 仓库、组织、额度、分支、Issue 列表与评论、PR 列表、详情、提交、评论与文件查询；工作区列表、详情、启动、停止与删除。
 - 可选 Python 工作区 Agent：Bash（包括 git clone、安装依赖、编译测试）、任务输出与取消、分块文件读取/写入、tmux 持久终端。
 - Agent 只连接管理员配置的单个 CNB 工作区，不会自动根据任意 SN 发现或启动 Agent；无 SSH 实现。CNB 端口代理是否允许非交互 HTTP 访问需要实测。
 - 工作区回收会丢失运行进程和部分文件。务必使用 Git 或 CNB 制品库保存重要成果。
@@ -34,7 +34,7 @@ v0.1.0 · 开发预览 / development preview
 
 ### 本地 / Inspector 测试
 
-AUTH_MODE=dev，MCP_DEV_TOKEN 设为至少 32 字符随机 secret，客户端发送 Authorization: Bearer <token>。这是测试模式，**不等于 ChatGPT 支持静态 Bearer 配置**。不要将其用作公开生产端点。默认 ENABLE_WRITES=false；只有明确设为 true 才会注册写工具。
+AUTH_MODE=dev，MCP_RESOURCE=http://127.0.0.1:8787/mcp（本地 loopback；禁止在公开域名使用 dev 模式），MCP_DEV_TOKEN 设为至少 32 字符随机 secret，客户端发送 Authorization: Bearer <token>。这是测试模式，**不等于 ChatGPT 支持静态 Bearer 配置**。不要将其用作公开生产端点。默认 ENABLE_WRITES=false；只有明确设为 true 才会注册写工具。
 
 ### CNB Linux Agent（可选）
 
@@ -49,7 +49,7 @@ python3 agent/workspace_agent.py
 
 使用 WebIDE PORTS 映射 8765，获得 HTTPS cnb.run 地址。将该地址设置为 Worker 的 AGENT_URL，并通过内置 secret 配置同一 AGENT_TOKEN。保持默认非公开端口策略；若 CNB 代理不能接受机器鉴权，不要为绕过限制而公开未保护的端口。先调用 terminal_status 验证。
 
-terminal_execute 返回 job_id；terminal_job_read 按 offset 读取合并的 stdout/stderr（每次最多 48 KiB），exit_code=null 表示仍在执行；任务 15 分钟超时，最多 32 个保留任务。agent 重启后 job ID 不再有效，tmux 在容器存活时可保持。文件传输使用 base64（128 KiB/块），暂不支持直接接收 ChatGPT 附件或生成下载 URL。所有路径相对于 /workspace，文件操作限制在该路径内；任意 shell 命令本身不受该路径限制。
+terminal_execute 返回 job_id；terminal_job_read 按 offset 读取合并的 stdout/stderr（每次最多 48 KiB），exit_code=null 表示仍在执行；单个任务日志最多 4 MiB（超出标记 output_truncated），任务 15 分钟超时，最多 32 个保留任务。agent 重启后 job ID 不再有效，tmux 在容器存活时可保持。文件传输使用 base64（128 KiB/块），暂不支持直接接收 ChatGPT 附件或生成下载 URL。所有路径相对于 /workspace，文件操作限制在该路径内；任意 shell 命令本身不受该路径限制。
 
 ## 安全说明
 
@@ -62,6 +62,8 @@ terminal_execute 返回 job_id；terminal_job_read 按 offset 读取合并的 st
 ## Tests
 
 npm test / python -m unittest discover -s tests -p 'test_*.py' / npm run build
+
+CI 还会通过 Vite 启动本地 Worker，验证未授权请求拒绝、MCP initialize、tools/list 以及只读模式。此测试不访问真实 CNB。
 
 ## References
 

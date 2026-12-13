@@ -40,7 +40,7 @@ export async function jsonLimited(response, max = 512 * 1024) {
 export function redact(value) {
   if (Array.isArray(value)) return value.map(redact);
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value)
-    .filter(([key]) => !/(token|secret|password|ssh|credential|authorization|cookie|webide|url|cursor|vscode|windsurf|jetbrains|codebuddy|qoder|antigravity)/i.test(key))
+    .filter(([key]) => !/(token|secret|password|ssh|credential|authorization|cookie|webide|url|cursor|vscode|windsurf|jetbrains|codebuddy|qoder|antigravity|trae)/i.test(key))
     .map(([key,val]) => [key,redact(val)]));
   return value;
 }

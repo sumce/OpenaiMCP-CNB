@@ -30,6 +30,8 @@ assert.ok(Array.isArray(list.result?.tools),JSON.stringify(list));
 const names=list.result.tools.map(x=>x.name);
 assert.ok(names.includes("workspace_list"));
 assert.ok(names.includes("cnb_branches"));
+assert.ok(names.includes("cnb_contents"));
+assert.ok(!names.includes("cnb_issue_create"));
 assert.ok(!names.includes("workspace_delete"));
 assert.ok(!names.includes("terminal_execute"));
 console.log("MCP smoke passed:",names.length,"read-only tools");

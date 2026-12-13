@@ -26,6 +26,13 @@ export function createServer(env) {
   tool("cnb_groups","List CNB organizations for the configured account.",pagination,a=>cnb(env,"/user/groups",{query:a}));
   tool("cnb_quota","Get current monthly CNB organization resource quotas.",{slug:str},a=>cnb(env,"/"+safePath(a.slug)+"/-/charge/quota"));
   tool("cnb_branches","List repository branches.",{repo:str,...pagination},({repo,...query})=>cnb(env,"/"+repoPath(repo)+"/-/git/branches",{query}));
+  tool("cnb_default_branch","Read repository default branch.",{repo:str},a=>cnb(env,"/"+repoPath(a.repo)+"/-/git/head"));
+  tool("cnb_commits","List commits in a repository.",{repo:str,sha:str.optional(),...pagination},({repo,...query})=>cnb(env,"/"+repoPath(repo)+"/-/git/commits",{query}));
+  tool("cnb_contents","Read repository file contents or list directory entries, optionally at a branch or commit. Files are returned as base64.",{repo:str,path:str.optional(),ref:str.optional()},({repo,path,ref})=>cnb(env,"/"+repoPath(repo)+"/-/git/contents"+(path?"/"+safePath(path):""),{query:{ref}}));
+  tool("cnb_issue_create","Create an issue in a CNB repository.",{repo:str,title:z.string().min(1).max(256),body:z.string().max(30000).optional()},({repo,...body})=>cnb(env,"/"+repoPath(repo)+"/-/issues",{method:"POST",body}),{write:true});
+  tool("cnb_issue_comment","Post a comment to an issue.",{repo:str,number:z.number().int().positive(),body:z.string().min(1).max(30000)},({repo,number,body})=>cnb(env,"/"+repoPath(repo)+"/-/issues/"+number+"/comments",{method:"POST",body:{body}}),{write:true});
+  tool("cnb_pull_create","Create a pull request from an existing source branch to a target branch.",{repo:str,title:z.string().min(1).max(256),body:z.string().max(30000).optional(),head:str,base:str,head_repo:str.optional()},({repo,...body})=>cnb(env,"/"+repoPath(repo)+"/-/pulls",{method:"POST",body}),{write:true});
+  tool("cnb_pull_comment","Post a comment to a pull request.",{repo:str,number:z.number().int().positive(),body:z.string().min(1).max(30000)},({repo,number,body})=>cnb(env,"/"+repoPath(repo)+"/-/pulls/"+number+"/comments",{method:"POST",body:{body}}),{write:true});
   tool("cnb_issue_list","List repository issues with optional keyword search.",{repo:str,...pagination,keyword:str.optional()},({repo,...query})=>cnb(env,"/"+repoPath(repo)+"/-/issues",{query}));
   tool("cnb_issue_comments","Read issue comments.",{repo:str,number:z.number().int().positive(),...pagination},({repo,number,...query})=>cnb(env,"/"+repoPath(repo)+"/-/issues/"+number+"/comments",{query}));
   tool("cnb_pull_list","List pull requests.",{repo:str,...pagination,state:z.enum(["open","closed","all"]).optional()},({repo,...query})=>cnb(env,"/"+repoPath(repo)+"/-/pulls",{query}));
@@ -37,7 +44,7 @@ export function createServer(env) {
   tool("workspace_list","List CNB workspaces, optionally filtered by repository and status.",{...pagination,slug:str.optional(),status:z.enum(["running","closed"]).optional(),branch:str.optional()},a=>cnb(env,"/workspace/list",{query:a}));
   tool("workspace_detail","Query workspace details. Connection credentials and links are deliberately withheld.",{repo:str,sn:str},async a=>{
     const detail=await cnb(env,"/"+repoPath(a.repo)+"/-/workspace/detail/"+segment(a.sn));
-    return {repo:a.repo,sn:a.sn,detail};
+    return {repo:a.repo,sn:a.sn,detail_available:detail !== null};
   });
   tool("workspace_start","Start or reopen a CNB workspace. May consume CNB compute quota.",{repo:str,branch:str},a=>cnb(env,"/"+repoPath(a.repo)+"/-/workspace/start",{method:"POST",body:{branch:a.branch}}),{write:true});
   tool("workspace_stop","Stop a CNB workspace. Running jobs and unsaved files may be lost.",{sn:str},a=>cnb(env,"/workspace/stop",{method:"POST",body:{sn:a.sn}}),{write:true,destructive:true});

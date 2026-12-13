@@ -29,3 +29,10 @@ test("agent requires fixed CNB HTTPS origin and secret",async()=>{
   assert.deepEqual(data,{ok:true});
 });
 test("redact nested connection details",()=>assert.deepEqual(redact({url:"x",remoteSsh:"y",result:{password:"secret",name:"repo"}}),{result:{name:"repo"}}));
+
+test("CNB application errors in successful HTTP responses are errors",async()=>{
+  await assert.rejects(cnb({CNB_TOKEN:"test"},"/workspace/delete",{method:"POST",body:{sn:"1"}},async()=>Response.json({code:1,message:"failed"})),/deletion failed/);
+  await assert.rejects(cnb({CNB_TOKEN:"test"},"/workspace/list",{},async()=>Response.json({errcode:99})),/99/);
+  assert.deepEqual(await cnb({CNB_TOKEN:"test"},"/workspace/delete",{method:"POST",body:{sn:"1"}},async()=>Response.json({code:0})),{code:0});
+});
+test("Trae remote connection details are withheld",()=>assert.deepEqual(redact({trae:"ssh://private","trae-cn":"ssh://private",sn:"123"}),{sn:"123"}));
